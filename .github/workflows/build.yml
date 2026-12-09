@@ -1,0 +1,55 @@
+name: Build Bedrock Launcher
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Write AndroidManifest
+        run: |
+          python3 -c '
+          import os, textwrap, base64
+          os.makedirs("app/src/main", exist_ok=True)
+          ns = base64.b64decode("aHR0cDovL3NjaGVtYXMuYW5kcm9pZC5jb20vYXBrL3Jlcy9hbmRyb2lk").decode()
+          xml = textwrap.dedent(f"""\
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="{ns}">
+              <queries>
+                  <package android:name="com.mojang.minecraftpe" />
+              </queries>
+              <application android:label="Bedrock Launcher" android:theme="@style/Theme.AppCompat.NoActionBar">
+                  <activity android:name=".MainActivity" android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>""")
+          with open("app/src/main/AndroidManifest.xml", "w") as f:
+              f.write(xml)
+          '
+
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.5'
+
+      - run: gradle assembleDebug
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0
+          name: Bedrock Launcher v1.0
+          files: app/build/outputs/apk/debug/app-debug.apk
